@@ -1,7 +1,7 @@
 name: nickname_generator
 description: "Crea nombres con letras y símbolos que caben en el juego."
 publish_to: 'none'
-version: 2.1.0+3
+version: 2.1.0+4
 
 environment:
   sdk: ^3.10.4

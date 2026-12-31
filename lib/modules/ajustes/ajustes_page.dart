@@ -54,13 +54,17 @@ class _AjustesPageState extends State<AjustesPage> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.star_outline),
                   title: Text('calificar'.tr),
-                  onTap: _resenas!.abrirFicha,
+                  onTap: () {
+                    _anuncios?.ignorarProximoRegreso();
+                    _resenas!.abrirFicha();
+                  },
                 ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.lock_outline),
                 title: Text('privacidad'.tr),
                 onTap: () async {
+                  _anuncios?.ignorarProximoRegreso();
                   final ok = await abrirEnlace(Enlaces.politicaPrivacidad);
                   if (!ok && context.mounted) {
                     mostrarAviso(context, 'sin_enlace'.tr);

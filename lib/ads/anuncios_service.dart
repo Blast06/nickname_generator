@@ -26,7 +26,13 @@ class AnunciosService {
     required this.frecuencia,
     ConsentimientoAnuncios? consentimiento,
     AppOpenAdManager? manager,
-  }) : consentimiento = consentimiento ?? ConsentimientoAnuncios() {
+    @visibleForTesting Future<void> Function()? iniciarSdk,
+    @visibleForTesting Stream<AppState>? estados,
+    DateTime Function()? reloj,
+  }) : consentimiento = consentimiento ?? ConsentimientoAnuncios(),
+       _iniciar = iniciarSdk ?? MobileAds.instance.initialize,
+       _estados = estados,
+       _reloj = reloj ?? DateTime.now {
     this.manager =
         manager ??
         AppOpenAdManager(
@@ -39,9 +45,14 @@ class AnunciosService {
   final ConsentimientoAnuncios consentimiento;
   late final AppOpenAdManager manager;
 
+  final Future<void> Function() _iniciar;
+  final Stream<AppState>? _estados;
+  final DateTime Function() _reloj;
+
   bool _sdkIniciado = false;
   bool _arranqueTerminado = false;
   DateTime? _ultimoCierre;
+  DateTime? _ignorarHasta;
   StreamSubscription<AppState>? _suscripcion;
 
   /// Arranque en frío. Lo llama la pantalla de carga; cuando termina, la app
@@ -109,25 +120,33 @@ class AnunciosService {
     // No se espera: según la documentación, si se pide un anuncio antes de
     // que termine la inicialización, el SDK la espera solo. Así la carga del
     // anuncio arranca lo antes posible y la pantalla de carga dura menos.
-    unawaited(MobileAds.instance.initialize());
+    unawaited(_iniciar());
   }
 
   void _escucharRegresos() {
     if (_suscripcion != null) return;
-    AppStateEventNotifier.startListening();
-    _suscripcion = AppStateEventNotifier.appStateStream.listen(
+    if (_estados == null) AppStateEventNotifier.startListening();
+    _suscripcion = (_estados ?? AppStateEventNotifier.appStateStream).listen(
       _alCambiarEstado,
     );
   }
 
+  /// La app va a abrir la tienda o una página web: al volver de ahí no sale
+  /// anuncio, porque la persona sigue en lo que estaba haciendo.
+  void ignorarProximoRegreso() =>
+      _ignorarHasta = _reloj().add(AnunciosConfig.margenSalida);
+
   Future<void> _alCambiarEstado(AppState estado) async {
     if (estado != AppState.foreground || !_arranqueTerminado) return;
     if (manager.mostrando) return;
+    final ignorar = _ignorarHasta;
+    _ignorarHasta = null;
+    if (ignorar != null && _reloj().isBefore(ignorar)) return;
     // Margen tras cerrar un anuncio, para no encadenar otro (por ejemplo, si
     // el sistema reporta un "regreso" al cerrar el anuncio).
     final cierre = _ultimoCierre;
     if (cierre != null &&
-        DateTime.now().difference(cierre) < const Duration(seconds: 30)) {
+        _reloj().difference(cierre) < const Duration(seconds: 30)) {
       return;
     }
 
@@ -142,7 +161,7 @@ class AnunciosService {
 
   Future<void> _mostrar() async {
     await manager.mostrar(alMostrarse: frecuencia.marcarMostrado);
-    _ultimoCierre = DateTime.now();
+    _ultimoCierre = _reloj();
   }
 
   // Privacidad (para Ajustes).

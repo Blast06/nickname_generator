@@ -30,4 +30,4 @@ La app no está dirigida a menores de 13 años y no pide datos personales.
 
 ## Contacto
 
-PENDIENTE: correo de contacto que quieras hacer público.
+juliodelgadotapia@outlook.com

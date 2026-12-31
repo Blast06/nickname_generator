@@ -22,14 +22,21 @@ class _BannerCrearState extends State<BannerCrear> {
   final _anuncios = opcional<AnunciosService>();
   BannerAd? _banner;
   bool _cargado = false;
+  bool _pidiendo = false;
+  late final AppLifecycleListener _ciclo;
 
   @override
   void initState() {
     super.initState();
     _cargar();
+    // Si no cargó (sin internet, sin anuncios), se intenta al volver a la app
+    // y no en un ciclo: pedir mucho y mostrar poco baja lo que paga AdMob.
+    _ciclo = AppLifecycleListener(onRestart: _cargar);
   }
 
   Future<void> _cargar() async {
+    if (_pidiendo || _banner != null) return;
+    _pidiendo = true;
     try {
       if (!(await _anuncios?.prepararBanner() ?? false) || !mounted) return;
       _banner = BannerAd(
@@ -50,11 +57,14 @@ class _BannerCrearState extends State<BannerCrear> {
       await _banner!.load();
     } catch (e) {
       debugPrint('Banner no disponible: $e');
+    } finally {
+      _pidiendo = false;
     }
   }
 
   @override
   void dispose() {
+    _ciclo.dispose();
     _banner?.dispose();
     super.dispose();
   }

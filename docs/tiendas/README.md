@@ -8,6 +8,7 @@ app nueva, para conservar las calificaciones.
 
 - [ ] Publicar `docs/privacidad/politica.md` en
       https://blast06.github.io/nickname_generator/privacidad/
+- [ ] Poner `https://blast06.github.io` como URL de marketing (ver `docs/admob/`).
 - [ ] En AdMob, *Privacidad y mensajería*, publicar los mensajes de Europa y de
       IDFA para esta app.
 - [ ] Revisar las respuestas de privacidad: Crashlytics y anuncios.

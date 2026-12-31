@@ -80,6 +80,10 @@ abstract final class AnunciosConfig {
   /// porque la sesión promedio dura 1 min 20 s.
   static const margenResena = Duration(seconds: 30);
 
+  /// Cuánto dura una salida a la tienda o a una página web sin que el regreso
+  /// cuente como volver a abrir la app.
+  static const margenSalida = Duration(minutes: 10);
+
   /// Google: un App Open cargado vence a las 4 horas.
   static const vigenciaAnuncio = Duration(hours: 4);
 

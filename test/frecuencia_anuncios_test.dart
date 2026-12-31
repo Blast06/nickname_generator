@@ -14,65 +14,61 @@ void main() {
     frecuencia = FrecuenciaAnuncios(prefs, reloj: () => ahora);
   });
 
-  /// Simula abrir la app ese día; si toca, simula que el anuncio se mostró.
-  Future<bool> abrirDia(DateTime dia) async {
-    ahora = dia;
-    await frecuencia.registrarUso();
+  /// Simula abrir la app; si toca, simula que el anuncio se mostró.
+  Future<bool> abrir(DateTime cuando) async {
+    ahora = cuando;
+    await frecuencia.registrarApertura();
     final toca = frecuencia.tocaAnuncio;
     if (toca) await frecuencia.marcarMostrado();
     return toca;
   }
 
-  test('el día 1 de uso no hay anuncio', () async {
-    expect(await abrirDia(DateTime(2026, 11, 1)), isFalse);
-    expect(frecuencia.diasDeUso, 1);
+  test('la primera vez no hay anuncio; la segunda sí, aunque sea el mismo '
+      'día', () async {
+    expect(await abrir(DateTime(2026, 11, 1, 9)), isFalse);
+    expect(await abrir(DateTime(2026, 11, 1, 10)), isTrue);
   });
 
-  test('anuncio en los días de uso 2, 4 y 6', () async {
-    final resultados = <bool>[];
-    for (var d = 1; d <= 6; d++) {
-      resultados.add(await abrirDia(DateTime(2026, 11, d)));
-    }
-    expect(resultados, [false, true, false, true, false, true]);
+  test('como máximo un anuncio por día, y vuelve al día siguiente', () async {
+    await abrir(DateTime(2026, 11, 1));
+    expect(await abrir(DateTime(2026, 11, 2, 8)), isTrue);
+    expect(await abrir(DateTime(2026, 11, 2, 21)), isFalse);
+    expect(await abrir(DateTime(2026, 11, 3, 8)), isTrue);
   });
 
-  test('cuenta días de uso, no días del calendario', () async {
-    expect(await abrirDia(DateTime(2026, 11, 1)), isFalse);
-    // Vuelve una semana después: es su día de uso 2.
-    expect(await abrirDia(DateTime(2026, 11, 8)), isTrue);
+  test('ir al juego y volver no cuenta como abrir; otro día sí', () async {
+    await abrir(DateTime(2026, 11, 1, 9));
+    ahora = DateTime(2026, 11, 1, 9, 5);
+    await frecuencia.registrarRegreso();
+    expect(frecuencia.tocaAnuncio, isFalse);
+    ahora = DateTime(2026, 11, 2, 9);
+    await frecuencia.registrarRegreso();
+    expect(frecuencia.tocaAnuncio, isTrue);
   });
 
-  test('como máximo un anuncio por día', () async {
-    await abrirDia(DateTime(2026, 11, 1));
-    expect(await abrirDia(DateTime(2026, 11, 2, 8)), isTrue);
-    // Segunda y tercera apertura del mismo día.
-    expect(await abrirDia(DateTime(2026, 11, 2, 13)), isFalse);
-    expect(await abrirDia(DateTime(2026, 11, 2, 21)), isFalse);
-    expect(frecuencia.diasDeUso, 2);
-  });
-
-  test('si el anuncio no se mostró, el día no se gasta', () async {
-    await abrirDia(DateTime(2026, 11, 1));
+  test('si el anuncio no se mostró, sigue tocando', () async {
+    await abrir(DateTime(2026, 11, 1));
     ahora = DateTime(2026, 11, 2, 8);
-    await frecuencia.registrarUso();
+    await frecuencia.registrarApertura();
     expect(frecuencia.tocaAnuncio, isTrue);
-    // No hubo impresión (falló la carga). En el siguiente regreso sigue tocando.
     ahora = DateTime(2026, 11, 2, 12);
-    await frecuencia.registrarUso();
+    await frecuencia.registrarRegreso();
     expect(frecuencia.tocaAnuncio, isTrue);
+  });
+
+  test('la reseña espera 10 minutos después del anuncio', () async {
+    expect(frecuencia.anuncioReciente, isFalse);
+    await abrir(DateTime(2026, 11, 1, 9));
+    await abrir(DateTime(2026, 11, 1, 10));
+    ahora = DateTime(2026, 11, 1, 10, 9);
+    expect(frecuencia.anuncioReciente, isTrue);
+    ahora = DateTime(2026, 11, 1, 10, 10);
+    expect(frecuencia.anuncioReciente, isFalse);
   });
 
   test('forzar muestra anuncio siempre (solo desarrollo)', () async {
     final forzada = FrecuenciaAnuncios(prefs, reloj: () => ahora, forzar: true);
-    await forzada.registrarUso();
+    await forzada.registrarApertura();
     expect(forzada.tocaAnuncio, isTrue);
-  });
-
-  test('con la compra "Sin anuncios" no hay anuncios, ni forzados', () async {
-    await prefs.setBool(FrecuenciaAnuncios.kSinAnuncios, true);
-    expect(await abrirDia(DateTime(2026, 11, 1)), isFalse);
-    expect(await abrirDia(DateTime(2026, 11, 2)), isFalse);
-    final forzada = FrecuenciaAnuncios(prefs, reloj: () => ahora, forzar: true);
-    expect(forzada.tocaAnuncio, isFalse);
   });
 }

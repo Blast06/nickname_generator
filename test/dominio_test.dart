@@ -114,7 +114,7 @@ void main() {
       List<DateTime> pedidas = const [],
     }) => ReglasResenas.pedir(
       copias: copias,
-      diaConAnuncio: anuncio,
+      anuncioReciente: anuncio,
       pedidas: pedidas,
       hoy: hoy,
     );

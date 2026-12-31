@@ -47,13 +47,7 @@ class AnunciosService {
   /// Arranque en frío. Lo llama la pantalla de carga; cuando termina, la app
   /// muestra su contenido.
   Future<void> alArrancar() async {
-    await frecuencia.registrarUso();
-
-    // Con la compra "Sin anuncios" no se toca el SDK ni el consentimiento.
-    if (frecuencia.sinAnuncios) {
-      _arranqueTerminado = true;
-      return;
-    }
+    await frecuencia.registrarApertura();
 
     // El consentimiento se actualiza en cada arranque, aunque hoy no toque
     // anuncio (Google lo pide así). Si hoy no toca, no se espera: la app
@@ -82,8 +76,7 @@ class AnunciosService {
   /// Consentimiento (una llamada al SDK por sesión si sale bien).
   Future<bool> _preparar() => consentimiento.reunir();
 
-  /// El SDK se inicia solo cuando de verdad se va a pedir un anuncio: en los
-  /// días sin anuncio no se toca el SDK de anuncios para nada.
+  /// El SDK se inicia solo cuando de verdad se va a pedir un anuncio.
   void _cargarAnuncio() {
     _iniciarSdk();
     manager.cargar();
@@ -91,7 +84,7 @@ class AnunciosService {
 
   /// Para el banner: true si ya hay consentimiento y el SDK está en marcha.
   Future<bool> prepararBanner() async {
-    if (frecuencia.sinAnuncios || !await _preparar()) return false;
+    if (!await _preparar()) return false;
     _iniciarSdk();
     return true;
   }
@@ -131,8 +124,8 @@ class AnunciosService {
     }
 
     // Si la app quedó abierta de un día para otro, este regreso cuenta como
-    // un nuevo día de uso.
-    await frecuencia.registrarUso();
+    // una nueva apertura.
+    await frecuencia.registrarRegreso();
     if (!frecuencia.tocaAnuncio) return;
 
     if (manager.disponible) {

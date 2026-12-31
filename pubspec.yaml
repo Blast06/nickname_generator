@@ -1,7 +1,7 @@
 name: nickname_generator
 description: "Crea nombres con letras y símbolos que caben en el juego."
 publish_to: 'none'
-version: 2.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: ^3.10.4
@@ -16,7 +16,6 @@ dependencies:
     sdk: flutter
   get: ^4.7.3
   google_mobile_ads: ^9.2.0
-  in_app_purchase: ^3.3.1
   in_app_review: ^2.0.12
   shared_preferences: ^2.5.5
   url_launcher: ^6.3.2

@@ -8,8 +8,6 @@ app nueva, para conservar las calificaciones.
 
 - [ ] Publicar `docs/privacidad/politica.md` en
       https://blast06.github.io/nickname_generator/privacidad/
-- [ ] Crear en App Store Connect la compra no consumible `sin_anuncios`. Sin
-      ella la app funciona, pero no muestra la opción de quitar anuncios.
 - [ ] En AdMob, *Privacidad y mensajería*, publicar los mensajes de Europa y de
       IDFA para esta app.
 - [ ] Revisar las respuestas de privacidad: Crashlytics y anuncios.

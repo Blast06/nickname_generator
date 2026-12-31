@@ -73,10 +73,11 @@ abstract final class AnunciosConfig {
   static bool get consentimientoComoEuropa =>
       !kReleaseMode && const bool.fromEnvironment('UMP_DEBUG_EEA');
 
-  /// Regla de todas las apps: el primer App Open sale el 2.º día de uso y
-  /// luego cada 2 (días 2, 4, 6...), como máximo uno por día.
-  static const primerDiaConAnuncio = 2;
-  static const cadaCuantosDias = 2;
+  /// El anuncio de apertura sale desde la 2.ª vez que se abre la app.
+  static const primeraAperturaConAnuncio = 2;
+
+  /// Tiempo sin pedir reseña después de un anuncio de apertura.
+  static const margenResena = Duration(minutes: 10);
 
   /// Google: un App Open cargado vence a las 4 horas.
   static const vigenciaAnuncio = Duration(hours: 4);

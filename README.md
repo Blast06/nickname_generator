@@ -24,7 +24,6 @@ además rechazar símbolos por su cuenta.
 | `lib/domain/` | Estilos, adornos, símbolos, ideas y reglas, sin Flutter |
 | `lib/modules/` | Pantallas y controladores (GetX) |
 | `lib/ads/` | App Open, banner de Crear, consentimiento y frecuencia |
-| `lib/compras/` | Compra única `sin_anuncios` |
 | `lib/app/textos.dart` | Textos en los tres idiomas |
 
 ```sh

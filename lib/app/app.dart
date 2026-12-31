@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 
 import '../ads/anuncios_service.dart';
-import '../compras/compra_sin_anuncios.dart';
 import '../data/guardados_repository.dart';
 import '../modules/carga/pantalla_carga.dart';
 import '../modules/crear_controller.dart';
@@ -17,7 +16,6 @@ class NicknamesApp extends StatelessWidget {
     super.key,
     required this.guardados,
     this.anuncios,
-    this.compras,
     this.resenas,
     this.idioma,
   });
@@ -26,7 +24,6 @@ class NicknamesApp extends StatelessWidget {
 
   /// Null en las pruebas: la app funciona igual sin ellos.
   final AnunciosService? anuncios;
-  final CompraSinAnuncios? compras;
   final ServicioResenas? resenas;
 
   /// Null = el idioma del teléfono.
@@ -52,7 +49,6 @@ class NicknamesApp extends StatelessWidget {
           ..put(CrearController(), permanent: true)
           ..put(GuardadosController(guardados), permanent: true);
         if (anuncios case final a?) Get.put(a, permanent: true);
-        if (compras case final c?) Get.put(c, permanent: true);
         if (resenas case final r?) Get.put(r, permanent: true);
       }),
       home: PantallaCarga(anuncios: anuncios),

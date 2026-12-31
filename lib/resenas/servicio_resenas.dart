@@ -35,7 +35,7 @@ class ServicioResenas {
     final anteriores = pedidas;
     if (!ReglasResenas.pedir(
       copias: copias,
-      diaConAnuncio: frecuencia.diaConAnuncio,
+      anuncioReciente: frecuencia.anuncioReciente,
       pedidas: anteriores,
       hoy: hoy,
     )) {

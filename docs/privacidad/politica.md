@@ -24,11 +24,6 @@ Usamos Firebase Crashlytics, de Google. Si la app falla, envía el error, el
 modelo del teléfono, la versión del sistema y un identificador de instalación
 al azar. No incluye los nombres que creas ni datos para saber quién eres.
 
-## Compras
-
-Si quitas los anuncios, el pago lo procesa Apple o Google. No vemos tus datos de
-pago.
-
 ## Menores
 
 La app no está dirigida a menores de 13 años y no pide datos personales.

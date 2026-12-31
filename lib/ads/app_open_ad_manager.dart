@@ -23,7 +23,7 @@ import 'anuncios_config.dart';
 ///
 /// 4. Sin precarga automática después de mostrar. La guía oficial vuelve a
 ///    cargar al cerrar el anuncio, pero aquí el siguiente anuncio no hace
-///    falta hasta otro día de uso, y uno cargado ahora vencería en 4 horas sin
+///    falta hasta otro día, y uno cargado ahora vencería en 4 horas sin
 ///    usarse. Esa petición desperdiciada solo bajaría el show rate. Quien usa
 ///    el manager decide cuándo hace falta otro (ver [necesitaAnuncio]).
 class AppOpenAdManager {

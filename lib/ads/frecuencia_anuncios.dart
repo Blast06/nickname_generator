@@ -2,27 +2,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'anuncios_config.dart';
 
-/// Decide si hoy toca mostrar un anuncio.
+/// Decide si toca mostrar el anuncio de apertura.
 ///
-/// Se cuentan los DÍAS EN QUE SE USA la app (no los días del calendario).
-/// Si alguien la abre el lunes y luego el jueves, el jueves es su día 2.
+/// * La primera vez que alguien abre la app no sale, para que la conozca.
+///   Google también recomienda esperar.
+/// * Desde la segunda apertura sale uno, como máximo uno al día.
 ///
-///   día de uso:  1    2    3    4    5    6 ...
-///   anuncio:     no   sí   no   sí   no   sí
-///
-/// En un día que toca, sale como máximo un anuncio (en la primera apertura o
-/// regreso a la app en que haya uno listo). Por qué así:
-/// * Google recomienda no mostrar App Open hasta que la persona haya usado la
-///   app varias veces; el día 1 queda limpio para que conozca la app.
-/// * Es la misma regla de las otras apps de Julio. El banner de la pantalla de
-///   crear va aparte (lib/ads/banner_crear.dart).
+/// Es más frecuente que en las otras apps de Julio (días 2, 4, 6...): esta se
+/// abre pocas veces y no tiene compra. El banner de Crear va aparte
+/// (lib/ads/banner_crear.dart).
 class FrecuenciaAnuncios {
   FrecuenciaAnuncios(
     this._prefs, {
     DateTime Function()? reloj,
     this.forzar = false,
-    this.primerDia = AnunciosConfig.primerDiaConAnuncio,
-    this.cadaDias = AnunciosConfig.cadaCuantosDias,
+    this.primeraApertura = AnunciosConfig.primeraAperturaConAnuncio,
   }) : _reloj = reloj ?? DateTime.now;
 
   final SharedPreferences _prefs;
@@ -30,54 +24,53 @@ class FrecuenciaAnuncios {
 
   /// Solo en desarrollo: anuncio en cada apertura.
   final bool forzar;
-  final int primerDia;
-  final int cadaDias;
+  final int primeraApertura;
 
-  static const _kDiasDeUso = 'anuncios_dias_de_uso';
-  static const _kUltimoDiaContado = 'anuncios_ultimo_dia_contado';
-  static const _kUltimoDiaMostrado = 'anuncios_ultimo_dia_mostrado';
+  static const _kAperturas = 'anuncios_aperturas';
+  static const _kUltimaApertura = 'anuncios_ultima_apertura';
+  static const _kUltimoMostrado = 'anuncios_ultimo_mostrado';
 
-  /// Lo escribe la compra "Sin anuncios" (lib/compras/).
-  static const kSinAnuncios = 'sin_anuncios_activo';
+  int get aperturas => _prefs.getInt(_kAperturas) ?? 0;
 
-  String get _hoy {
-    final d = _reloj();
-    final mm = d.month.toString().padLeft(2, '0');
-    final dd = d.day.toString().padLeft(2, '0');
-    return '${d.year}-$mm-$dd';
+  /// Arranque en frío: siempre cuenta.
+  Future<void> registrarApertura() async {
+    await _prefs.setInt(_kAperturas, aperturas + 1);
+    await _prefs.setString(_kUltimaApertura, _reloj().toIso8601String());
   }
 
-  int get diasDeUso => _prefs.getInt(_kDiasDeUso) ?? 0;
-
-  /// Se llama en cada arranque y en cada regreso a la app. Solo suma la
-  /// primera vez de cada día, así que llamarla de más no cambia nada.
-  Future<void> registrarUso() async {
-    final hoy = _hoy;
-    if (_prefs.getString(_kUltimoDiaContado) == hoy) return;
-    await _prefs.setInt(_kDiasDeUso, diasDeUso + 1);
-    await _prefs.setString(_kUltimoDiaContado, hoy);
+  /// Regreso a la app: solo cuenta si es otro día, para que copiar un nombre,
+  /// ir al juego y volver no sume.
+  Future<void> registrarRegreso() async {
+    if (!_esHoy(_kUltimaApertura)) await registrarApertura();
   }
 
-  bool get esDiaDeAnuncio {
-    final n = diasDeUso;
-    return n >= primerDia && (n - primerDia) % cadaDias == 0;
-  }
+  bool get yaSeMostroHoy => _esHoy(_kUltimoMostrado);
 
-  bool get yaSeMostroHoy => _prefs.getString(_kUltimoDiaMostrado) == _hoy;
-
-  /// La persona compró "Sin anuncios": no se muestra ninguno, nunca.
-  bool get sinAnuncios => _prefs.getBool(kSinAnuncios) ?? false;
-
-  /// Hoy es un día con anuncio: ya salió uno o todavía puede salir. Con la
-  /// compra "Sin anuncios" nunca lo es. Lo usa la reseña para no caer el
-  /// mismo día que un anuncio (lib/resenas/).
-  bool get diaConAnuncio => !sinAnuncios && (esDiaDeAnuncio || yaSeMostroHoy);
-
-  /// ¿Hace falta un anuncio ahora mismo?
   bool get tocaAnuncio =>
-      !sinAnuncios && (forzar || (esDiaDeAnuncio && !yaSeMostroHoy));
+      forzar || (aperturas >= primeraApertura && !yaSeMostroHoy);
+
+  /// Acaba de salir un anuncio. Lo usa la reseña para no pedirla justo
+  /// después (lib/resenas/).
+  bool get anuncioReciente {
+    final ultimo = _fecha(_kUltimoMostrado);
+    return ultimo != null &&
+        _reloj().difference(ultimo).abs() < AnunciosConfig.margenResena;
+  }
 
   /// Se marca cuando el anuncio realmente apareció en pantalla (impresión),
   /// no cuando se pidió: si la carga falla, el día no se "gasta".
-  Future<void> marcarMostrado() => _prefs.setString(_kUltimoDiaMostrado, _hoy);
+  Future<void> marcarMostrado() =>
+      _prefs.setString(_kUltimoMostrado, _reloj().toIso8601String());
+
+  DateTime? _fecha(String clave) =>
+      DateTime.tryParse(_prefs.getString(clave) ?? '');
+
+  bool _esHoy(String clave) {
+    final f = _fecha(clave);
+    final hoy = _reloj();
+    return f != null &&
+        f.year == hoy.year &&
+        f.month == hoy.month &&
+        f.day == hoy.day;
+  }
 }

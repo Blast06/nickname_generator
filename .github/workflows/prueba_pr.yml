@@ -1,0 +1,55 @@
+# Sube la build de un PR a TestFlight y a la prueba interna de Google Play,
+# solo si el PR tiene la etiqueta "probar". Cada push vuelve a subir y cancela
+# la subida anterior. iOS gasta unos 20 min de macOS por subida: quita la
+# etiqueta cuando ya no haga falta.
+name: Prueba de PR
+
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    name: Revisar etiqueta y secrets
+    # Solo con la etiqueta "probar" y desde una rama de este repo (un fork no
+    # tiene acceso a los secrets). Al poner otra etiqueta no se hace nada.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'probar') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'probar')
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.secrets.outputs.android }}
+      ios: ${{ steps.secrets.outputs.ios }}
+    steps:
+      - name: Secrets disponibles
+        id: secrets
+        env:
+          HAY_ANDROID: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' && secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+          HAY_IOS: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
+        run: |
+          [ "$HAY_ANDROID" = "true" ] || echo "::notice::Android saltado: faltan secrets (ver docs/tiendas/README.md)."
+          [ "$HAY_IOS" = "true" ] || echo "::notice::iOS saltado: faltan secrets (ver docs/tiendas/README.md)."
+          echo "android=$HAY_ANDROID" >> "$GITHUB_OUTPUT"
+          echo "ios=$HAY_IOS" >> "$GITHUB_OUTPUT"
+
+  subir:
+    name: Subir
+    needs: revisar
+    if: needs.revisar.outputs.android == 'true' || needs.revisar.outputs.ios == 'true'
+    # Un push nuevo al mismo PR reemplaza la subida en curso.
+    concurrency:
+      group: prueba-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/subir_tiendas.yml
+    secrets: inherit
+    with:
+      android: ${{ needs.revisar.outputs.android == 'true' }}
+      ios: ${{ needs.revisar.outputs.ios == 'true' }}
+      # "draft" mientras la app no tenga ninguna versión publicada en Play.
+      estado_android: ${{ vars.PLAY_ESTADO_INTERNA || 'completed' }}
+      anuncios_prueba: true
+      nombre: 'PR #${{ github.event.pull_request.number }}'

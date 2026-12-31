@@ -1,16 +1,36 @@
-# Nickname Generator
+# Nicknames FF
 
-A new Flutter project.
+Crea nombres con letras y símbolos que caben en Free Fire. Flutter, para iOS y
+Android, en español, inglés y portugués. Publicada en la App Store desde 2021
+como *Nicknames For Free Fire*.
 
-## Getting Started
+## Qué hace
 
-This project is a starting point for a Flutter application.
+- **Crear:** más de 40 estilos de letra, adornos por tema y símbolos. Cuenta
+  cuánto ocupa el nombre y puede mostrar solo los que caben.
+- **Ideas:** nicks al azar por tema, y parejas para dúo.
+- **Guardados:** favoritos y los últimos 50 copiados.
 
-A few resources to get you started if this is your first Flutter project:
+## Cómo se cuenta el largo
 
-- [Lab: Write your first Flutter app](https://flutter.dev/docs/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://flutter.dev/docs/cookbook)
+FF acepta de 3 a 12. Se cuentan unidades UTF-16: las letras como 𝓐 y los emojis
+ocupan 2. Es una estimación prudente (`lib/domain/largo.dart`); el juego puede
+además rechazar símbolos por su cuenta.
 
-For help getting started with Flutter, view our
-[online documentation](https://flutter.dev/docs), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Código
+
+| Carpeta | Qué hay |
+|---|---|
+| `lib/domain/` | Estilos, adornos, símbolos, ideas y reglas, sin Flutter |
+| `lib/modules/` | Pantallas y controladores (GetX) |
+| `lib/ads/` | App Open, banner de Crear, consentimiento y frecuencia |
+| `lib/compras/` | Compra única `sin_anuncios` |
+| `lib/app/textos.dart` | Textos en los tres idiomas |
+
+```sh
+flutter pub get
+flutter test
+flutter run
+```
+
+Publicar: [docs/tiendas/README.md](docs/tiendas/README.md).

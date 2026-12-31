@@ -1,0 +1,89 @@
+# En cada merge a master sube la app a TestFlight (iOS) y a la prueba interna de
+# Google Play (Android). Si faltan los secrets de una plataforma, esa parte se
+# salta sin fallar. Secrets y cómo crearlos: docs/tiendas/README.md
+name: Tiendas (prueba)
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      plataformas:
+        description: 'Qué subir'
+        type: choice
+        options: [ambas, android, ios]
+        default: ambas
+
+# Nunca dos subidas a la vez; si llega otro merge, espera.
+concurrency:
+  group: tiendas
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    name: Revisar qué subir
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.decidir.outputs.android }}
+      ios: ${{ steps.decidir.outputs.ios }}
+    if: github.ref == 'refs/heads/master'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decidir plataformas
+        id: decidir
+        env:
+          HAY_ANDROID: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' && secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+          HAY_IOS: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
+          EVENTO: ${{ github.event_name }}
+          PLATAFORMAS: ${{ inputs.plataformas || 'ambas' }}
+          ANTES: ${{ github.event.before }}
+        run: |
+          # Archivos que cambian lo que va dentro de la app.
+          comun='^(lib/|assets/|pubspec\.yaml|pubspec\.lock)'
+          if [ "$EVENTO" = "workflow_dispatch" ] || [ -z "$ANTES" ] \
+             || [ "$ANTES" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$ANTES^{commit}" 2>/dev/null; then
+            cambios_android=true; cambios_ios=true
+          else
+            archivos=$(git diff --name-only "$ANTES" "$GITHUB_SHA")
+            echo "$archivos" | grep -Eq "$comun|^android/" && cambios_android=true || cambios_android=false
+            # iOS gasta minutos de macOS (10x en repo privado): solo si cambia algo que entra en la app.
+            echo "$archivos" | grep -Eq "$comun|^ios/" && cambios_ios=true || cambios_ios=false
+          fi
+
+          android=false; ios=false
+          if [ "$PLATAFORMAS" != "ios" ]; then
+            if [ "$HAY_ANDROID" != "true" ]; then
+              echo "::notice::Android saltado: faltan secrets (ver docs/tiendas/README.md)."
+            elif [ "$cambios_android" != "true" ]; then
+              echo "::notice::Android saltado: no cambió lib/, android/, assets/ ni pubspec."
+            else android=true; fi
+          fi
+          if [ "$PLATAFORMAS" != "android" ]; then
+            if [ "$HAY_IOS" != "true" ]; then
+              echo "::notice::iOS saltado: faltan secrets (ver docs/tiendas/README.md)."
+            elif [ "$cambios_ios" != "true" ]; then
+              echo "::notice::iOS saltado: no cambió lib/, ios/, assets/ ni pubspec."
+            else ios=true; fi
+          fi
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+          echo "Android: $android · iOS: $ios" >> "$GITHUB_STEP_SUMMARY"
+
+  subir:
+    name: Subir
+    needs: revisar
+    if: needs.revisar.outputs.android == 'true' || needs.revisar.outputs.ios == 'true'
+    uses: ./.github/workflows/subir_tiendas.yml
+    secrets: inherit
+    with:
+      android: ${{ needs.revisar.outputs.android == 'true' }}
+      ios: ${{ needs.revisar.outputs.ios == 'true' }}
+      # "draft" mientras la app no tenga ninguna versión publicada en Play;
+      # después, la variable PLAY_ESTADO_INTERNA vacía o "completed".
+      estado_android: ${{ vars.PLAY_ESTADO_INTERNA || 'completed' }}
+      anuncios_prueba: false
+      nombre: master

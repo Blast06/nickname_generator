@@ -1,0 +1,269 @@
+# Workflow reutilizable: compila, firma y sube a TestFlight y a la prueba
+# interna de Google Play. No corre solo: lo llaman tiendas.yml (merge a master) y
+# prueba_pr.yml (PR con la etiqueta "probar").
+#
+# Las builds de PR llevan anuncios de PRUEBA; las de master, los reales.
+#
+# Número de build: segundos desde 2026-01-01 UTC, calculado justo antes de
+# compilar. Siempre crece, como exigen las dos tiendas.
+name: Subir a pistas de prueba (reutilizable)
+
+on:
+  workflow_call:
+    inputs:
+      android:
+        type: boolean
+        required: true
+      ios:
+        type: boolean
+        required: true
+      estado_android:
+        description: 'completed, o draft mientras la app no tenga versiones publicadas'
+        type: string
+        default: completed
+      anuncios_prueba:
+        description: 'true = compila con --dart-define=ANUNCIOS_PRUEBA=true'
+        type: boolean
+        required: true
+      nombre:
+        description: 'Texto para identificar la build (p. ej. "master" o "PR #12")'
+        type: string
+        required: true
+
+env:
+  FLUTTER_VERSION: '3.38.5'
+
+jobs:
+  android:
+    name: Android → internal
+    if: inputs.android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # Igual que en ci.yml: el runner privado tiene ~7 GB y Gradle pide 8.
+      - name: Memoria de Gradle para el CI
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=256m
+          kotlin.daemon.jvmargs=-Xmx1g
+          org.gradle.workers.max=2
+          PROPS
+
+      - name: Llave de subida
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          {
+            echo "storeFile=upload-keystore.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+
+      - name: Dependencias y pruebas
+        run: |
+          flutter pub get
+          flutter test
+
+      - name: Versión y número de build
+        id: version
+        run: |
+          version=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([^+]+).*/\1/')
+          numero=$(( $(date -u +%s) - 1767225600 ))
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "numero_build=$numero" >> "$GITHUB_OUTPUT"
+
+      - name: App bundle firmado
+        run: |
+          flutter build appbundle --release \
+            --build-name=${{ steps.version.outputs.version }} \
+            --build-number=${{ steps.version.outputs.numero_build }} \
+            --dart-define=ANUNCIOS_PRUEBA=${{ inputs.anuncios_prueba }}
+
+      - name: Revisar que no quedó firmado con debug
+        run: |
+          aab=build/app/outputs/bundle/release/app-release.aab
+          if keytool -printcert -jarfile "$aab" | grep -q "CN=Android Debug"; then
+            echo "::error::El .aab quedó firmado con la llave de debug. Revisa los secrets de Android."
+            exit 1
+          fi
+
+      - name: Subir a Play (internal)
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.nickname.generatorff
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          releaseName: ${{ steps.version.outputs.version }} (${{ steps.version.outputs.numero_build }}) · ${{ inputs.nombre }}
+          track: internal
+          status: ${{ inputs.estado_android }}
+
+      - name: Resumen
+        run: |
+          echo "Android ${{ steps.version.outputs.version }} (${{ steps.version.outputs.numero_build }}) · ${{ inputs.nombre }} → internal" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Limpiar llave
+        if: always()
+        run: rm -f android/app/upload-keystore.jks android/key.properties
+
+  # Revisa la API key y que la app exista en App Store Connect antes de gastar
+  # minutos de macOS. Solo lee; el error de Xcode en estos casos no dice qué falta.
+  app_ios:
+    name: iOS · revisar App Store Connect
+    if: inputs.ios
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Buscar la app
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUNDLE_ID: com.nickname.generatorff
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q 'pyjwt[crypto]'
+          "$RUNNER_TEMP/venv/bin/python" - <<'PY'
+          import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+          import jwt
+
+          def fallar(texto):
+              print(f"::error::{texto}")
+              sys.exit(1)
+
+          ahora = int(time.time())
+          try:
+              token = jwt.encode(
+                  {"iss": os.environ["ASC_ISSUER_ID"].strip(), "iat": ahora,
+                   "exp": ahora + 600, "aud": "appstoreconnect-v1"},
+                  os.environ["ASC_KEY_P8"].strip() + "\n",
+                  algorithm="ES256",
+                  headers={"kid": os.environ["ASC_KEY_ID"].strip()},
+              )
+          except Exception as e:
+              fallar(f"ASC_KEY_P8 no es una llave válida ({type(e).__name__}): "
+                     "pega el .p8 completo, con las líneas BEGIN y END.")
+
+          def pedir(ruta, **filtros):
+              url = f"https://api.appstoreconnect.apple.com/v1/{ruta}?" + urllib.parse.urlencode(filtros)
+              r = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+              try:
+                  return json.load(urllib.request.urlopen(r, timeout=30))["data"]
+              except urllib.error.HTTPError as e:
+                  if e.code == 401:
+                      fallar("Apple rechazó la API key (401): revisa que ASC_KEY_ID, "
+                             "ASC_ISSUER_ID y ASC_KEY_P8 sean de la misma clave.")
+                  fallar(f"App Store Connect respondió {e.code} en {ruta}.")
+
+          bundle = os.environ["BUNDLE_ID"]
+          apps = pedir("apps", **{"filter[bundleId]": bundle})
+          if any(a["attributes"]["bundleId"] == bundle for a in apps):
+              print(f"La app {bundle} existe en App Store Connect.")
+              sys.exit(0)
+          ids = pedir("bundleIds", **{"filter[identifier]": bundle})
+          registrado = any(b["attributes"]["identifier"] == bundle for b in ids)
+          fallar(f"La API key funciona, pero no hay ninguna app con el bundle ID {bundle} "
+                 "en App Store Connect. Bundle ID registrado: "
+                 + ("sí." if registrado else "no."))
+          PY
+
+  ios:
+    name: iOS → TestFlight
+    needs: app_ios
+    if: inputs.ios
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: API key de App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+
+      - name: Versión y número de build
+        id: version
+        run: |
+          version=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([^+]+).*/\1/')
+          numero=$(( $(date -u +%s) - 1767225600 ))
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "numero_build=$numero" >> "$GITHUB_OUTPUT"
+
+      - name: Preparar proyecto iOS
+        # Las pruebas ya corren en ubuntu (ci.yml); aquí solo se compila.
+        run: |
+          flutter pub get
+          flutter build ios --release --config-only \
+            --build-name=${{ steps.version.outputs.version }} \
+            --build-number=${{ steps.version.outputs.numero_build }} \
+            --dart-define=ANUNCIOS_PRUEBA=${{ inputs.anuncios_prueba }}
+          cd ios && pod install
+
+      # Se archiva sin firmar y se firma al exportar, con el certificado de
+      # distribución que Apple guarda en la nube. Si se firmara aquí, cada
+      # máquina nueva de GitHub crearía otro certificado de desarrollo hasta
+      # llegar al máximo de la cuenta. Ojo: si la app llega a usar permisos
+      # especiales (Runner.entitlements), hay que revisar que lleguen firmados.
+      - name: Archivar (sin firmar)
+        run: |
+          xcodebuild archive \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Subir símbolos de iOS (dSYM) a Crashlytics
+        # Sin esto, los fallos nativos de iOS salen sin nombres de función.
+        # Si falla no frena la subida a TestFlight.
+        if: hashFiles('ios/Runner/GoogleService-Info.plist') != ''
+        continue-on-error: true
+        run: |
+          ios/Pods/FirebaseCrashlytics/upload-symbols \
+            -gsp ios/Runner/GoogleService-Info.plist \
+            -p ios "$RUNNER_TEMP/Runner.xcarchive/dSYMs"
+
+      - name: Exportar y subir a TestFlight
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist ios/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${{ secrets.ASC_KEY_ID }}.p8" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+          echo "iOS ${{ steps.version.outputs.version }} (${{ steps.version.outputs.numero_build }}) · ${{ inputs.nombre }} → TestFlight" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Limpiar llave
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"

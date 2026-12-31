@@ -1,84 +1,37 @@
-import 'package:device_preview/plugins.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:generator/controllers/AdmobController.dart';
-import 'package:generator/routes/app_pages.dart';
-import 'package:generator/utils/MyAdmob.dart';
-import 'package:generator/utils/Translations.dart';
-import 'package:generator/utils/apptheme.dart';
-import 'package:get/get.dart';
-import 'package:native_admob_flutter/native_admob_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'ui/pages/splash_screen.dart';
-import 'package:flutter/services.dart';
+import 'ads/anuncios_config.dart';
+import 'ads/anuncios_service.dart';
+import 'ads/frecuencia_anuncios.dart';
+import 'app/app.dart';
+import 'compras/compra_sin_anuncios.dart';
+import 'data/guardados_repository.dart';
+import 'fallos/servicio_fallos.dart';
+import 'resenas/servicio_resenas.dart';
 
-import 'package:device_preview/device_preview.dart';
-
-//THIS IS TO ENABLE DEVICE PREVIEW
-// void main() async{
-//   WidgetsFlutterBinding.ensureInitialized();
-//     await MobileAds.initialize(
-//     bannerAdUnitId: MyAdmob.getBannerAdId(),
-//     interstitialAdUnitId: MyAdmob.getInterstitialAdId(),
-//     appOpenAdUnitId: MyAdmob.getOpenAdId(),
-
-//   );
-//   Get.put(AdmobController());
-//    runApp(
-//       DevicePreview(
-//         // enabled: !kReleaseMode,
-//         builder: (context) => MyApp(),
-//         plugins: [
-//           ScreenshotPlugin()
-//         ], // Wrap your app
-//       ),
-//     );
-
-//     }
-
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  // Primero el reporte de fallos, para que cubra también el arranque.
+  await iniciarReporteFallos();
+  final prefs = await SharedPreferences.getInstance();
 
-  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterError;
-
-  await MobileAds.initialize(
-    bannerAdUnitId: MyAdmob.getBannerAdId(),
-    interstitialAdUnitId: MyAdmob.getInterstitialAdId(),
-    appOpenAdUnitId: MyAdmob.getOpenAdId(),
+  final frecuencia = FrecuenciaAnuncios(
+    prefs,
+    forzar: AnunciosConfig.forzarCadaApertura,
   );
-  await MobileAds.requestTrackingAuthorization();
-  // RequestConfiguration.Builder().setTestDeviceIds(Arrays.asList("34FEAA5868007783EAE019607349D798"))
-  MobileAds.setTestDeviceIds(['34FEAA5868007783EAE019607349D798']);
-  Get.put(AdmobController());
-  // FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterError;
-  // Admob.requestTrackingAuthorization();
-  //
-  // SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-  //   systemNavigationBarColor: Colors.greenAccent,
-  // ));
-  runApp(MyApp());
-}
+  // La tienda se consulta en segundo plano; lo ya comprado se lee al instante.
+  final compras = CompraSinAnuncios(prefs);
+  unawaited(compras.iniciar());
 
-class MyApp extends StatelessWidget {
-  // This widget is the root of your application.
-  // Locale myLocale;
-
-  @override
-  Widget build(BuildContext context) {
-    return GetMaterialApp(
-      title: MyAdmob.getAppName(),
-      debugShowCheckedModeBanner: false,
-      theme: appThemeData,
-      translations: MyTransalations(),
-      locale: Get.deviceLocale,
-      initialRoute: Routes.INITIAL,
-      home: SplashPage(),
-      // locale: Get.deviceLocale,
-      // translations: MyTransalations(),
-    );
-  }
+  runApp(
+    NicknamesApp(
+      guardados: GuardadosRepository(prefs),
+      anuncios: AnunciosService(frecuencia: frecuencia),
+      compras: compras,
+      resenas: ServicioResenas(prefs, frecuencia: frecuencia),
+    ),
+  );
 }

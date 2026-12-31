@@ -1,2 +1,5 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
+
+// AdMob: ID de app de PRUEBA de Google. En debug nunca se usa el real.
+ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511

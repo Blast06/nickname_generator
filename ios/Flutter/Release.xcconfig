@@ -1,2 +1,5 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
 #include "Generated.xcconfig"
+
+// AdMob: ID de la app de iOS (el mismo desde la versión 1.0).
+ADMOB_APP_ID = ca-app-pub-4473546092325949~4388446117

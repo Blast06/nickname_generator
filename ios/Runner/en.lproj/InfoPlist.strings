@@ -1,0 +1,3 @@
+/* App Store saca los idiomas de la ficha de las carpetas .lproj de la app. */
+"CFBundleDisplayName" = "Nicknames FF";
+"NSUserTrackingUsageDescription" = "This identifier is used to show you more relevant ads. The nicknames you create stay on your phone.";

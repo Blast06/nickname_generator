@@ -1,0 +1,3 @@
+/* App Store saca los idiomas de la ficha de las carpetas .lproj de la app. */
+"CFBundleDisplayName" = "Nombres FF";
+"NSUserTrackingUsageDescription" = "Usamos este identificador para mostrarte anuncios más relevantes. Los nombres que creas se quedan en tu teléfono.";

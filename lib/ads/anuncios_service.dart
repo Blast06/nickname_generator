@@ -17,7 +17,7 @@ import 'frecuencia_anuncios.dart';
 ///   [AnunciosConfig.esperaMaximaArranque], se entra sin anuncio y NO se
 ///   muestra después sobre el contenido: eso lo convertiría en un
 ///   intersticial no solicitado, que AdMob prohíbe.
-/// * Regreso a la app (arranque en caliente): si hay un anuncio listo y hoy
+/// * Regreso a la app (arranque en caliente): si hay un anuncio listo y
 ///   toca, se muestra al volver. Si no hay, se pide uno para el próximo
 ///   regreso.
 /// * Nunca un anuncio justo después de otro.
@@ -47,10 +47,8 @@ class AnunciosService {
   /// Arranque en frío. Lo llama la pantalla de carga; cuando termina, la app
   /// muestra su contenido.
   Future<void> alArrancar() async {
-    await frecuencia.registrarApertura();
-
-    // El consentimiento se actualiza en cada arranque, aunque hoy no toque
-    // anuncio (Google lo pide así). Si hoy no toca, no se espera: la app
+    // El consentimiento se actualiza en cada arranque, aunque no toque
+    // anuncio (Google lo pide así). Si no toca, no se espera: la app
     // abre al instante y el formulario, si hiciera falta, aparece encima.
     final preparacion = _preparar();
 
@@ -67,6 +65,16 @@ class AnunciosService {
           await _mostrar();
         }
       }
+    }
+
+    // No salió a tiempo (sin red, o la primera vez, con los permisos en
+    // pantalla): queda uno listo para cuando la persona vuelva del juego.
+    if (frecuencia.tocaAnuncio) {
+      unawaited(
+        preparacion.then((puede) {
+          if (puede && frecuencia.tocaAnuncio) _cargarAnuncio();
+        }),
+      );
     }
 
     _arranqueTerminado = true;
@@ -123,15 +131,12 @@ class AnunciosService {
       return;
     }
 
-    // Si la app quedó abierta de un día para otro, este regreso cuenta como
-    // una nueva apertura.
-    await frecuencia.registrarRegreso();
     if (!frecuencia.tocaAnuncio) return;
 
     if (manager.disponible) {
       await _mostrar();
     } else if (await _preparar()) {
-      _cargarAnuncio(); // Listo para el próximo regreso de hoy.
+      _cargarAnuncio(); // Listo para el próximo regreso.
     }
   }
 

@@ -1,7 +1,7 @@
 # Mandar a TestFlight y Google Play
 
 La app ya existe en App Store Connect con el ID `com.nickname.generatorff`
-(Apple ID 1564200000). La 2.0 sale como actualización de la 1.1: no se crea una
+(Apple ID 1564200000). La 2.1.0 sale como actualización de la 1.1, que por dentro es la 2.0.46: no se crea una
 app nueva, para conservar las calificaciones.
 
 ## Antes de enviar a revisión

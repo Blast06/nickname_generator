@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  analizar-probar-construir:
+    runs-on: ubuntu-latest
+    # Si algo se cuelga, que falle con un error claro en vez de esperar a que
+    # GitHub apague el runner.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          # Guarda la caché de Gradle entre corridas: el APK se construye
+          # mucho más rápido cuando las dependencias ya están descargadas.
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+
+      - name: Dependencias
+        run: flutter pub get
+
+      - name: Análisis
+        run: flutter analyze
+
+      - name: Pruebas
+        run: flutter test
+
+      # android/gradle.properties pide 8 GB para Gradle (bien en una Mac),
+      # pero el runner de un repo privado tiene ~7 GB en total: se quedaba sin
+      # memoria y GitHub lo apagaba a mitad del APK. El gradle.properties de
+      # ~/.gradle tiene prioridad sobre el del proyecto, así que solo cambia
+      # aquí en el CI.
+      - name: Memoria de Gradle para el CI
+        if: hashFiles('android/app/build.gradle*') != ''
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=256m
+          kotlin.daemon.jvmargs=-Xmx1g
+          org.gradle.workers.max=2
+          PROPS
+
+      # Solo arm64 (casi todos los teléfonos actuales): compila una
+      # arquitectura en vez de tres. La tienda usa el App Bundle, no este APK.
+      - name: APK de prueba
+        if: hashFiles('android/app/build.gradle*') != ''
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Subir APK
+        if: hashFiles('android/app/build.gradle*') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nicknames-ff-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14

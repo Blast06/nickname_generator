@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 
 import '../ads/anuncios_service.dart';
+import '../ads/nativo_crear.dart';
 import '../data/guardados_repository.dart';
 import '../modules/carga/pantalla_carga.dart';
 import '../modules/crear_controller.dart';
@@ -48,7 +49,11 @@ class NicknamesApp extends StatelessWidget {
         Get
           ..put(CrearController(), permanent: true)
           ..put(GuardadosController(guardados), permanent: true);
-        if (anuncios case final a?) Get.put(a, permanent: true);
+        if (anuncios case final a?) {
+          Get
+            ..put(a, permanent: true)
+            ..put(NativoCrear(a), permanent: true);
+        }
         if (resenas case final r?) Get.put(r, permanent: true);
       }),
       home: PantallaCarga(anuncios: anuncios),

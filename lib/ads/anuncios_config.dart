@@ -41,18 +41,18 @@ abstract final class AnunciosConfig {
     pruebaIos: 'ca-app-pub-3940256099942544/5575463023',
   );
 
-  static const banner = Bloques(
-    android: AdmobIds.bannerAndroid,
-    ios: AdmobIds.bannerIos,
-    pruebaAndroid: 'ca-app-pub-3940256099942544/9214589741',
-    pruebaIos: 'ca-app-pub-3940256099942544/2435281174',
+  static const nativo = Bloques(
+    android: AdmobIds.nativoAndroid,
+    ios: AdmobIds.nativoIos,
+    pruebaAndroid: 'ca-app-pub-3940256099942544/2247696110',
+    pruebaIos: 'ca-app-pub-3940256099942544/3986624511',
   );
 
   /// Release con anuncios de prueba.  --dart-define=ANUNCIOS_PRUEBA=true
   static const anunciosPrueba = bool.fromEnvironment('ANUNCIOS_PRUEBA');
 
   static String get appOpenAdUnitId => _actual(appOpen);
-  static String get bannerAdUnitId => _actual(banner);
+  static String get nativoAdUnitId => _actual(nativo);
 
   static String _actual(Bloques b) => b.elegir(
     esIos: Platform.isIOS,
@@ -86,6 +86,12 @@ abstract final class AnunciosConfig {
 
   /// Google: un App Open cargado vence a las 4 horas.
   static const vigenciaAnuncio = Duration(hours: 4);
+
+  /// Un nativo cargado se cambia por otro al volver a la app después de esto.
+  static const vigenciaNativo = Duration(hours: 1);
+
+  /// El nativo va en la lista de Crear después de este número de nombres.
+  static const nombresAntesDelNativo = 5;
 
   /// Lo máximo que la pantalla de carga espera por el anuncio.
   static const esperaMaximaArranque = Duration(seconds: 4);

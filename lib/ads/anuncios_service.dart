@@ -101,8 +101,8 @@ class AnunciosService {
     manager.cargar();
   }
 
-  /// Para el banner: true si ya hay consentimiento y el SDK está en marcha.
-  Future<bool> prepararBanner() async {
+  /// Para el nativo: true si ya hay consentimiento y el SDK está en marcha.
+  Future<bool> prepararNativo() async {
     if (!await _preparar()) return false;
     _iniciarSdk();
     return true;

@@ -23,7 +23,7 @@ además rechazar símbolos por su cuenta.
 |---|---|
 | `lib/domain/` | Estilos, adornos, símbolos, ideas y reglas, sin Flutter |
 | `lib/modules/` | Pantallas y controladores (GetX) |
-| `lib/ads/` | App Open, banner de Crear, consentimiento y frecuencia |
+| `lib/ads/` | App Open, nativo de Crear, consentimiento y frecuencia |
 | `lib/app/textos.dart` | Textos en los tres idiomas |
 
 ```sh

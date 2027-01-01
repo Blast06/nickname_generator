@@ -15,14 +15,15 @@
 Las reglas están en `lib/ads/anuncios_config.dart` y se prueban en
 `test/anuncios_service_test.dart` y `test/frecuencia_anuncios_test.dart`.
 
+El bloque nativo de iOS es solo de imagen: la plantilla pequeña no tiene el
+tamaño que Google pide para video. El de Android no existe todavía
+(`nativoAndroid` en `lib/ads/admob_ids.dart`).
+
 ## Falta hacer en las consolas
 
-1. **AdMob → Bloques de anuncios:** crear uno de tipo *Nativo avanzado* para iOS
-   y poner su ID en `lib/ads/admob_ids.dart` (`nativoIos`). Mientras esté vacío,
-   la versión publicada no muestra ese anuncio.
-2. **App Store Connect**, *URL de marketing*: `https://blast06.github.io`. Ahí
+1. **App Store Connect**, *URL de marketing*: `https://blast06.github.io`. Ahí
    está `app-ads.txt`, y AdMob lo busca en el sitio que aparece en la ficha.
-3. **AdMob → Privacidad y mensajería**, para esta app y con la política en
+2. **AdMob → Privacidad y mensajería**, para esta app y con la política en
    `https://blast06.github.io/nickname_generator/privacidad/`:
    - Reglamentos europeos: Consentir, No consentir y Administrar opciones.
    - Reglamentos de estados de EE. UU.

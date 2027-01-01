@@ -11,8 +11,10 @@ void main() {
       for (final ios in [true, false]) {
         String id({required bool release, bool pr = false}) =>
             b.elegir(esIos: ios, esRelease: release, anunciosPrueba: pr);
-        // El nativo puede estar vacío: aún no existe en AdMob.
-        if (b == AnunciosConfig.appOpen || id(release: true).isNotEmpty) {
+        // El nativo de Android aún no existe en AdMob.
+        if (b == AnunciosConfig.appOpen ||
+            ios ||
+            id(release: true).isNotEmpty) {
           expect(id(release: true), startsWith(real));
           vistos.add(id(release: true));
         }

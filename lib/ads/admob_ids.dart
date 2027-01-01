@@ -6,7 +6,7 @@ abstract final class AdmobIds {
   static const appOpenAndroid = 'ca-app-pub-4473546092325949/7596747129';
   static const appOpenIos = 'ca-app-pub-4473546092325949/3067270360';
 
-  /// Nativo de Crear. Vacío = todavía no existe en AdMob: no se pide ninguno.
+  /// Nativo de Crear. Vacío = no existe en AdMob todavía: no se pide ninguno.
   static const nativoAndroid = '';
-  static const nativoIos = '';
+  static const nativoIos = 'ca-app-pub-4473546092325949/6054804542';
 }

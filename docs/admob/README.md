@@ -6,11 +6,18 @@
   de descanso entre uno y otro. Si no llega en 4 segundos, se entra sin anuncio
   y queda listo para cuando la persona vuelva del juego. No sale al volver de la
   tienda ni de la política de privacidad.
-- **Banner:** uno fijo de 320x50 en Crear. Se esconde con el teclado abierto.
+- **Nativo:** uno en la lista de Crear, después del quinto nombre, con etiqueta
+  y espacio alrededor. No hay banner: Google pide no poner anuncios junto al
+  menú de la app. Si carga tarde, espera a la próxima vez que la lista aparezca
+  o se cambie de sección, para no mover los nombres bajo el dedo.
 - Debug, profile y las builds de PR usan siempre los anuncios de prueba.
 
 Las reglas están en `lib/ads/anuncios_config.dart` y se prueban en
 `test/anuncios_service_test.dart` y `test/frecuencia_anuncios_test.dart`.
+
+El bloque nativo de iOS es solo de imagen: la plantilla pequeña no tiene el
+tamaño que Google pide para video. El de Android no existe todavía
+(`nativoAndroid` en `lib/ads/admob_ids.dart`).
 
 ## Falta hacer en las consolas
 

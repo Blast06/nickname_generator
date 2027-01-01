@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../ads/anuncios_config.dart';
+import '../../ads/nativo_crear.dart';
+import '../../app/app.dart';
 import '../../app/theme.dart';
 import '../../domain/adornos.dart';
 import '../../domain/largo.dart';
@@ -22,6 +25,33 @@ class _CrearPageState extends State<CrearPage> {
   _Seccion _seccion = _Seccion.letras;
   TemaAdorno _tema = TemaAdorno.guerrero;
   String _grupo = simbolos.keys.first;
+
+  final _nativo = opcional<NativoCrear>();
+  late final Worker _alEscribir;
+  bool _estabaVacio = true;
+
+  /// Si la lista lleva anuncio. Se decide solo cuando la lista aparece o se
+  /// cambia de sección: un anuncio que carga tarde no puede empujar los nombres
+  /// justo cuando alguien va a tocar uno.
+  bool _conAnuncio = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nativo?.iniciar();
+    _alEscribir = ever(c.texto, (_) {
+      if (_estabaVacio && !c.vacio) setState(_decidirAnuncio);
+      _estabaVacio = c.vacio;
+    });
+  }
+
+  @override
+  void dispose() {
+    _alEscribir.dispose();
+    super.dispose();
+  }
+
+  void _decidirAnuncio() => _conAnuncio = _nativo?.vista != null;
 
   /// El resultado queda fijo arriba; lo demás se desplaza junto, para que con
   /// el teclado abierto (o en un teléfono chico) se sigan viendo opciones.
@@ -77,7 +107,10 @@ class _CrearPageState extends State<CrearPage> {
                     ),
                 ],
                 selected: {_seccion},
-                onSelectionChanged: (s) => setState(() => _seccion = s.first),
+                onSelectionChanged: (s) => setState(() {
+                  _seccion = s.first;
+                  _decidirAnuncio();
+                }),
               ),
             ),
           ],
@@ -181,16 +214,26 @@ class _CrearPageState extends State<CrearPage> {
     if (indices.isEmpty) {
       return SliverToBoxAdapter(child: Vacio('nada_cabe'.tr));
     }
+    const hueco = AnunciosConfig.nombresAntesDelNativo;
+    final vista = _nativo?.vista;
+    // Si el anuncio venció, el que lo reemplaza también espera su momento.
+    if (vista == null) _conAnuncio = false;
+    // Siempre entre dos nombres, nunca al final de la lista.
+    final anuncio = _conAnuncio && indices.length > hueco ? vista : null;
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       sliver: SliverList.builder(
-        itemCount: indices.length,
-        itemBuilder: (_, i) => FilaNick(
-          nick(indices[i]),
-          elegido: indices[i] == elegido,
-          favorito: false,
-          alTocar: () => alElegir(indices[i]),
-        ),
+        itemCount: indices.length + (anuncio == null ? 0 : 1),
+        itemBuilder: (_, i) {
+          if (anuncio != null && i == hueco) return TarjetaAnuncio(anuncio);
+          final n = indices[anuncio != null && i > hueco ? i - 1 : i];
+          return FilaNick(
+            nick(n),
+            elegido: n == elegido,
+            favorito: false,
+            alTocar: () => alElegir(n),
+          );
+        },
       ),
     );
   }

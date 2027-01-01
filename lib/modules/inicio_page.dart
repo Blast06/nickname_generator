@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../ads/banner_crear.dart';
 import 'ajustes/ajustes_page.dart';
 import 'crear/crear_page.dart';
 import 'crear_controller.dart';
 import 'guardados/guardados_page.dart';
 import 'ideas/ideas_page.dart';
 
-/// Las cuatro pestañas. El banner solo sale en la de crear.
+/// Las cuatro pestañas.
 class InicioPage extends StatefulWidget {
   const InicioPage({super.key});
 
@@ -35,12 +34,7 @@ class _InicioPageState extends State<InicioPage> {
       body: IndexedStack(
         index: _pestana,
         children: [
-          const Column(
-            children: [
-              Expanded(child: CrearPage()),
-              BannerCrear(),
-            ],
-          ),
+          const CrearPage(),
           IdeasPage(alEditar: _editar),
           const GuardadosPage(),
           const AjustesPage(),

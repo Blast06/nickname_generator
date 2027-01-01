@@ -99,7 +99,7 @@ void main() {
     consentimiento.respuesta = Completer()..complete(false);
     await servicio.alArrancar();
     await volverTras(const Duration(minutes: 5));
-    expect(await servicio.prepararBanner(), isFalse);
+    expect(await servicio.prepararNativo(), isFalse);
     expect(manager.cargas, 0);
     expect(iniciosSdk, 0);
   });
